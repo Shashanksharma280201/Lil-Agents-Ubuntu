@@ -167,26 +167,85 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| WIN-01–05 | Phase 1 | Pending |
-| ANIM-01–08 | Phase 2 | Pending |
-| CLAUDE-01–09 | Phase 3 | Pending |
-| GEM-01–05 | Phase 3 | Pending |
-| PROV-01–04 | Phase 3 | Pending |
-| POP-01–08 | Phase 4 | Pending |
-| TERM-01–06 | Phase 4 | Pending |
-| THEME-01–04 | Phase 4 | Pending |
-| BUBBLE-01–06 | Phase 5 | Pending |
-| SND-01–03 | Phase 5 | Pending |
-| TRAY-01–07 | Phase 6 | Pending |
-| CFG-01–03 | Phase 6 | Pending |
-| ONB-01–03 | Phase 6 | Pending |
-| DISP-01–02 | Phase 6 | Pending |
+| WIN-01 | Phase 1 | Pending |
+| WIN-02 | Phase 1 | Pending |
+| WIN-03 | Phase 1 | Pending |
+| WIN-04 | Phase 1 | Pending |
+| WIN-05 | Phase 1 | Pending |
+| ANIM-01 | Phase 2 | Pending |
+| ANIM-02 | Phase 2 | Pending |
+| ANIM-03 | Phase 2 | Pending |
+| ANIM-04 | Phase 2 | Pending |
+| ANIM-05 | Phase 2 | Pending |
+| ANIM-06 | Phase 2 | Pending |
+| ANIM-07 | Phase 2 | Pending |
+| ANIM-08 | Phase 2 | Pending |
+| CLAUDE-01 | Phase 3 | Pending |
+| CLAUDE-02 | Phase 3 | Pending |
+| CLAUDE-03 | Phase 3 | Pending |
+| CLAUDE-04 | Phase 3 | Pending |
+| CLAUDE-05 | Phase 3 | Pending |
+| CLAUDE-06 | Phase 3 | Pending |
+| CLAUDE-07 | Phase 3 | Pending |
+| CLAUDE-08 | Phase 3 | Pending |
+| CLAUDE-09 | Phase 3 | Pending |
+| GEM-01 | Phase 3 | Pending |
+| GEM-02 | Phase 3 | Pending |
+| GEM-03 | Phase 3 | Pending |
+| GEM-04 | Phase 3 | Pending |
+| GEM-05 | Phase 3 | Pending |
+| PROV-01 | Phase 3 | Pending |
+| PROV-02 | Phase 3 | Pending |
+| PROV-03 | Phase 3 | Pending |
+| PROV-04 | Phase 3 | Pending |
+| POP-01 | Phase 4 | Pending |
+| POP-02 | Phase 4 | Pending |
+| POP-03 | Phase 4 | Pending |
+| POP-04 | Phase 4 | Pending |
+| POP-05 | Phase 4 | Pending |
+| POP-06 | Phase 4 | Pending |
+| POP-07 | Phase 4 | Pending |
+| POP-08 | Phase 4 | Pending |
+| TERM-01 | Phase 4 | Pending |
+| TERM-02 | Phase 4 | Pending |
+| TERM-03 | Phase 4 | Pending |
+| TERM-04 | Phase 4 | Pending |
+| TERM-05 | Phase 4 | Pending |
+| TERM-06 | Phase 4 | Pending |
+| THEME-01 | Phase 4 | Pending |
+| THEME-02 | Phase 4 | Pending |
+| THEME-03 | Phase 4 | Pending |
+| THEME-04 | Phase 4 | Pending |
+| BUBBLE-01 | Phase 5 | Pending |
+| BUBBLE-02 | Phase 5 | Pending |
+| BUBBLE-03 | Phase 5 | Pending |
+| BUBBLE-04 | Phase 5 | Pending |
+| BUBBLE-05 | Phase 5 | Pending |
+| BUBBLE-06 | Phase 5 | Pending |
+| SND-01 | Phase 5 | Pending |
+| SND-02 | Phase 5 | Pending |
+| SND-03 | Phase 5 | Pending |
+| TRAY-01 | Phase 6 | Pending |
+| TRAY-02 | Phase 6 | Pending |
+| TRAY-03 | Phase 6 | Pending |
+| TRAY-04 | Phase 6 | Pending |
+| TRAY-05 | Phase 6 | Pending |
+| TRAY-06 | Phase 6 | Pending |
+| TRAY-07 | Phase 6 | Pending |
+| CFG-01 | Phase 6 | Pending |
+| CFG-02 | Phase 6 | Pending |
+| CFG-03 | Phase 6 | Pending |
+| ONB-01 | Phase 6 | Pending |
+| ONB-02 | Phase 6 | Pending |
+| ONB-03 | Phase 6 | Pending |
+| DISP-01 | Phase 6 | Pending |
+| DISP-02 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 62 total
-- Mapped to phases: 62
-- Unmapped: 0 ✓
+- v1 requirements: 73 total
+- Mapped to phases: 73
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-13*
-*Last updated: 2026-04-13 after initial definition*
+*Last updated: 2026-04-13 — traceability populated after roadmap creation*
