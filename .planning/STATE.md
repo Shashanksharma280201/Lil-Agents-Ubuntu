@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-stopped_at: Phase 1 planning complete — 01-01-PLAN.md and 01-02-PLAN.md written to .planning/phases/01-window-infrastructure/
-last_updated: "2026-04-13T12:52:30.690Z"
+status: in_progress
+stopped_at: Phase 1 COMPLETE — ready to execute Phase 2 (sprite animation)
+last_updated: "2026-04-14"
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 2
 ---
 
 # Project State
@@ -19,73 +19,67 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-13)
 
 **Core value:** Two animated characters always visible on the desktop — one click opens a fully agentic AI assistant that does real work on the system, matching the macOS original exactly.
-**Current focus:** Phase 01 — window-infrastructure
+**Current focus:** Phase 02 — sprite-animation (next)
 
 ## Current Position
 
-Phase: 01 (window-infrastructure) — EXECUTING
-Plan: 1 of 2
+Phase: 01 (window-infrastructure) — **COMPLETE** ✓
+Next: Phase 02 — sprite-animation
 
-## Phase 1 Plans
+## Phase Progress
 
-| Plan | File | Wave | Status | Objective |
-|------|------|------|--------|-----------|
-| 01-01 | 01-01-PLAN.md | 1 | Ready | Project scaffold + config.py + shell_env.py + taskbar_geometry.py |
-| 01-02 | 01-02-PLAN.md | 2 | Blocked on 01-01 | Transparent character window (GTK3 RGBA + DOCK hint + Cairo + per-pixel hit-test) |
+| Phase | Name | Plans | Status |
+|-------|------|-------|--------|
+| 01 | window-infrastructure | 2/2 | ✓ Complete |
+| 02 | sprite-animation | 0/? | Pending |
+| 03 | ai-session-layer | 0/? | Pending |
+| 04 | popover-streaming-ui | 0/? | Pending |
+| 05 | personality-layer | 0/? | Pending |
+| 06 | system-tray-settings | 0/? | Pending |
 
-Execute Phase 1: run Plan 01-01 first, then Plan 01-02.
+## Phase 1 Outcomes
 
-## Performance Metrics
+All WIN-01–WIN-05 requirements satisfied. Human checkpoint approved.
 
-**Velocity:**
+| Requirement | Status |
+|-------------|--------|
+| WIN-01: Frameless always-on-top no taskbar/pager entry | ✓ |
+| WIN-02: Positioned above taskbar via _NET_WORKAREA | ✓ |
+| WIN-03: Sticky across all desktops | ✓ |
+| WIN-04: Per-pixel alpha click passthrough | ✓ |
+| WIN-05: Compositing check + degraded-mode warning | ✓ |
 
-- Total plans completed: 0
-- Average duration: -
-- Total execution time: 0 hours
-
-**By Phase:**
-
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
-| - | - | - | - |
-
-**Recent Trend:**
-
-- Last 5 plans: -
-- Trend: -
-
-*Updated after each plan completion*
+**Key findings from Phase 1:**
+- This machine has **no bottom panel** — only GNOME top menu bar (27px). Characters sit at `taskbar_top_y=1080` (screen bottom edge).
+- DOCK hint caused **no strut reservation** — maximized windows fill full screen correctly.
+- Claude binary: `/home/shanks/.npm-global/bin/claude` (found via login-shell PATH scan)
+- Gemini binary: not installed
 
 ## Accumulated Context
 
 ### Decisions
 
-Decisions are logged in PROJECT.md Key Decisions table.
-Recent decisions affecting current work:
-
 - All phases: Python + GTK3 + pygame stack — all pre-installed on Ubuntu 22.04, zero new dependencies
-- Phase 1: X11-only for v1 — Ubuntu 22.04 defaults to X11; Wayland deferred
-- Phase 1: GDK_WINDOW_TYPE_HINT_DOCK for character windows — stays above taskbar, no taskbar entry; test strut reservation with wmctrl early
-- Phase 1: Cairo OPERATOR_SOURCE clear mandatory — prevents frame bleed from previous paint
-- Phase 1: CSS "window { background-color: rgba(0,0,0,0); }" mandatory alongside set_visual() — GTK theme injects opaque bg without it
-- Phase 2: Sprite sheet animation — HEVC transparent video unavailable on Linux; GdkPixbuf + Cairo DrawingArea used
-- Phase 3: Claude + Gemini for v1 — other providers deferred to keep scope tight
+- Phase 1: DOCK hint + keep_above + stick() + RGBA visual + CSS override — full sequence confirmed working
+- Phase 1: Cairo OPERATOR_SOURCE clear mandatory — prevents frame bleed
+- Phase 1: `taskbar_top_y = work.y + work.height` — bottom of workarea, works for both bottom-panel and no-panel systems
+- Phase 2: Sprite sheet animation — HEVC transparent video unavailable on Linux; GdkPixbuf + Cairo DrawingArea
+- Phase 3: Claude + Gemini for v1 — other providers deferred
 
 ### Pending Todos
 
-- Execute 01-01-PLAN.md (Wave 1 — no dependencies)
-- Execute 01-02-PLAN.md (Wave 2 — depends on 01-01)
+- Plan Phase 2 (sprite animation — Bruce and Jazz walking)
+- Phase 2: Check macOS assets for PNG sprite sheets vs HEVC video before planning
+- Phase 3: PTY echo behavior — disable echo on slave fd with `termios`
+- Phase 3: Validate Claude NDJSON `type` field names against installed binary
+- Phase 6: Confirm AyatanaAppIndicator3 GIR typelib available (`apt install gir1.2-ayatanaappindicator3-0.1`)
 
 ### Blockers/Concerns
 
-- Phase 1 (active): Verify DOCK hint does not cause GNOME to reserve screen struts (use `wmctrl -lG` during 01-02 checkpoint); may need to switch to NOTIFICATION hint if struts observed
-- Phase 2: Confirm Bruce and Jazz PNG sprite sheets exist in macOS assets (`/tmp/lil-agents/LilAgents/Assets.xcassets/`) before starting; extraction step needed if HEVC video is used instead
-- Phase 3: PTY echo behavior — disable echo on slave fd with `termios` before attaching to subprocess to prevent sent JSON appearing in output stream
-- Phase 3: Validate exact Claude NDJSON `type` field names against installed binary before writing parser
-- Phase 6: Confirm AyatanaAppIndicator3 GIR typelib is installed (`apt install gir1.2-ayatanaappindicator3-0.1`) before planning tray implementation
+- None active — Phase 1 complete with all checks passing
 
 ## Session Continuity
 
-Last session: 2026-04-13
-Stopped at: Phase 1 planning complete — 01-01-PLAN.md and 01-02-PLAN.md written to .planning/phases/01-window-infrastructure/
-Resume file: None
+Last session: 2026-04-14
+Stopped at: Phase 1 complete — all WIN requirements satisfied, human checkpoint approved
+Resume: run `/gsd:execute-phase 2` to plan and execute Phase 2
