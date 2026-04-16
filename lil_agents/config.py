@@ -18,8 +18,8 @@ class AppConfig:
     theme: Literal["peach", "midnight", "cloud", "moss"] = "peach"
     sounds_enabled: bool = True
     onboarding_complete: bool = False
-    bruce_visible: bool = True
-    jazz_visible: bool = True
+    ali_visible: bool = True
+    adi_visible: bool = True
     character_size: Literal["large", "medium", "small"] = "large"
 
 
