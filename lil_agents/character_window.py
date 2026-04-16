@@ -12,12 +12,14 @@ Critical initialization order (must not be reordered):
   4. show_all()
   5. Move to position                 (after show — X11 ignores pre-map moves)
 """
+import math
 import sys
 import cairo
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 from lil_agents.taskbar_geometry import (
     TaskbarGeometry,
@@ -32,6 +34,16 @@ VIDEO_ASPECT = 1080 / 1920  # 0.5625 — width / height
 
 # Alpha threshold below which a click is considered to pass through (0-255)
 HIT_TEST_ALPHA_THRESHOLD = 30
+
+
+def _round_rect(cr, x: float, y: float, w: float, h: float, r: float):
+    """Draw a rounded rectangle path into Cairo context cr."""
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r,     r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0,             math.pi / 2)
+    cr.arc(x + r,     y + h - r, r, math.pi / 2,   math.pi)
+    cr.arc(x + r,     y + r,     r, math.pi,        3 * math.pi / 2)
+    cr.close_path()
 
 
 class CharacterWindow(Gtk.Window):
@@ -69,6 +81,10 @@ class CharacterWindow(Gtk.Window):
         height = CHARACTER_SIZES.get(size, 200)
         self._display_height = height
         self._display_width = int(height * VIDEO_ASPECT)
+
+        # Sprite frame rendering (set by SpriteAnimator in Phase 2)
+        self._current_pixbuf = None    # GdkPixbuf.Pixbuf | None
+        self._flip_x = False           # True = mirror horizontally (walking left)
 
         # In-memory Cairo surface for per-pixel hit testing
         # Drawn to in _on_draw, sampled in _on_button_press
@@ -161,6 +177,18 @@ class CharacterWindow(Gtk.Window):
         self.set_keep_above(True)
         return False
 
+    def set_frame(self, pixbuf, flip_x: bool = False) -> None:
+        """
+        Update the displayed sprite frame. Called by SpriteAnimator on each tick.
+
+        Args:
+            pixbuf: GdkPixbuf.Pixbuf or None (None shows placeholder rectangle)
+            flip_x: True mirrors frame horizontally (character walks left)
+        """
+        self._current_pixbuf = pixbuf
+        self._flip_x = flip_x
+        self._drawing_area.queue_draw()
+
     def _on_draw(self, widget, cr):
         """
         Draw handler. Called by GTK every time the window needs repainting.
@@ -171,8 +199,7 @@ class CharacterWindow(Gtk.Window):
                 into the new frame. OPERATOR_SOURCE replaces destination pixels
                 unconditionally, guaranteeing a clean transparent base.
 
-        Step 2: Draw the character (placeholder rectangle in Phase 1;
-                replaced by sprite rendering in Phase 2).
+        Step 2: Draw the character (sprite pixbuf if available, else placeholder rect).
 
         Step 3: Mirror to the hit surface so _on_button_press can sample pixels.
         """
@@ -185,7 +212,7 @@ class CharacterWindow(Gtk.Window):
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
 
-        # Step 2: Draw character placeholder
+        # Step 2: Draw character (pixbuf or placeholder)
         self._draw_character(cr, w, h)
 
         # Step 3: Mirror to hit surface for alpha sampling
@@ -208,29 +235,39 @@ class CharacterWindow(Gtk.Window):
 
     def _draw_character(self, cr, w: int, h: int):
         """
-        Phase 1 placeholder: draw a colored rounded rectangle.
-        Phase 2 replaces this method with sprite-sheet rendering.
+        Draw the character into the given Cairo context.
 
-        The rectangle occupies 60% of width and 70% of height, centered,
-        leaving a transparent margin where click-passthrough is tested.
+        Phase 2+: renders self._current_pixbuf scaled to (w, h), with optional
+        horizontal flip for direction-of-travel.
+
+        Fallback: colored rounded rectangle placeholder (used when frames are not
+        yet extracted or on systems without sprite assets).
         """
-        r, g, b, a = self.color_rgba
-        rect_w = w * 0.60
-        rect_h = h * 0.70
-        x = (w - rect_w) / 2
-        y = (h - rect_h) / 2
-        radius = 12.0
-
-        # Rounded rectangle path
-        cr.new_sub_path()
-        cr.arc(x + rect_w - radius, y + radius,          radius, -1.5707963, 0)
-        cr.arc(x + rect_w - radius, y + rect_h - radius, radius, 0, 1.5707963)
-        cr.arc(x + radius,          y + rect_h - radius, radius, 1.5707963, 3.1415927)
-        cr.arc(x + radius,          y + radius,          radius, 3.1415927, 4.7123890)
-        cr.close_path()
-
-        cr.set_source_rgba(r, g, b, a)
-        cr.fill()
+        if self._current_pixbuf is not None:
+            cr.save()
+            if self._flip_x:
+                # Mirror horizontally: translate to right edge, scale X by -1
+                cr.translate(w, 0)
+                cr.scale(-1.0, 1.0)
+            pb_w = self._current_pixbuf.get_width()
+            pb_h = self._current_pixbuf.get_height()
+            scale_x = w / pb_w
+            scale_y = h / pb_h
+            cr.scale(scale_x, scale_y)
+            Gdk.cairo_set_source_pixbuf(cr, self._current_pixbuf, 0, 0)
+            cr.paint()
+            cr.restore()
+        else:
+            # Placeholder: colored rounded rectangle
+            r, g, b, a = self.color_rgba
+            rect_w = w * 0.60
+            rect_h = h * 0.70
+            x = (w - rect_w) / 2
+            y = (h - rect_h) / 2
+            radius = 12.0
+            _round_rect(cr, x, y, rect_w, rect_h, radius)
+            cr.set_source_rgba(r, g, b, a)
+            cr.fill()
 
     def _on_button_press(self, widget, event):
         """

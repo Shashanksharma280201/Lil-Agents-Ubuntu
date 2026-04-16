@@ -5,7 +5,7 @@ Port of LilAgentsApp.swift. Creates two CharacterWindows (Bruce and Jazz),
 positions them above the GNOME taskbar, and runs the GTK main loop.
 
 Phase 1 delivers: transparent colored rectangles above the taskbar.
-Phase 2 replaces rectangles with sprite animation.
+Phase 2: sprite animation via SpriteAnimator (walk state + GLib tick callback).
 """
 import sys
 import gi
@@ -16,6 +16,8 @@ from gi.repository import Gtk, Gio
 from lil_agents.character_window import CharacterWindow
 from lil_agents.taskbar_geometry import get_taskbar_geometry, is_compositing_active
 from lil_agents.config import load as load_config
+from lil_agents.sprite_animator import SpriteAnimator
+from lil_agents.asset_pipeline import ensure_assets
 
 # Character color values from LilAgentsController.swift:
 #   char1.characterColor = NSColor(red: 0.4, green: 0.72, blue: 0.55, alpha: 1.0)  # Bruce green
@@ -43,6 +45,8 @@ class LilAgentsApp(Gtk.Application):
         self.bruce_window = None
         self.jazz_window = None
         self._config = load_config()
+        self._animator = None
+        self.connect("shutdown", self._on_shutdown)
 
     def do_activate(self):
         """
@@ -89,6 +93,23 @@ class LilAgentsApp(Gtk.Application):
         self.bruce_window.connect("delete-event", self._on_window_delete)
         self.jazz_window.connect("delete-event",  self._on_window_delete)
 
+        # Phase 2: Check for sprite assets (non-blocking — only prints status)
+        asset_status = ensure_assets()
+        if not asset_status["all_ok"]:
+            print(
+                "[app] Sprite frames not yet extracted — characters will use "
+                "placeholder rectangles.\n"
+                "[app] To extract frames: python -m lil_agents.asset_pipeline"
+            )
+
+        # Phase 2: Start sprite animation
+        self._animator = SpriteAnimator(
+            bruce_window=self.bruce_window,
+            jazz_window=self.jazz_window,
+            config=self._config,
+        )
+        self._animator.start()
+
         geo = get_taskbar_geometry()
         print(
             f"lil-agents: Bruce and Jazz are live above the taskbar "
@@ -100,8 +121,15 @@ class LilAgentsApp(Gtk.Application):
         """Prevent accidental close via delete event."""
         return True  # True = suppress default close behavior
 
+    def _on_shutdown(self, app):
+        """Stop animator on app shutdown."""
+        if self._animator is not None:
+            self._animator.stop()
+
     def quit_app(self):
-        """Clean shutdown: hide windows then quit the GTK loop."""
+        """Clean shutdown: stop animator, hide windows, quit GTK loop."""
+        if self._animator is not None:
+            self._animator.stop()
         if self.bruce_window:
             self.bruce_window.hide()
         if self.jazz_window:
