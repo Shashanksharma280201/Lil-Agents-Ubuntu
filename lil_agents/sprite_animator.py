@@ -1,9 +1,10 @@
 """
 sprite_animator.py — Animation driver for lil-agents characters.
 
-Drives sprite animation for Ali and Adi. Owns the GLib tick callback,
-loads walk frames as GdkPixbuf objects (scaled to display size), and updates
-both CharacterWindow instances every tick.
+Drives sprite animation for Ali and Adi. Owns the GTK tick callback
+(add_tick_callback — display-sync, no timer drift), loads walk frames and
+the idle hang frame as GdkPixbuf objects, and updates both CharacterWindow
+instances every display frame.
 
 Frame loading is done at display size (not source 1080×1920) to keep memory
 usage reasonable:
@@ -13,12 +14,11 @@ usage reasonable:
 
 Usage:
     animator = SpriteAnimator(ali_window, adi_window, config)
-    animator.start()   # begins GLib tick callback
+    animator.start()   # begins display-sync tick callback
     # ... app runs ...
     animator.stop()    # removes tick callback (call before app exit)
 """
 
-import time
 from pathlib import Path
 import gi
 gi.require_version("Gdk", "3.0")
@@ -26,29 +26,26 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GLib, GdkPixbuf
 
 from .walk_state import WalkState, CharacterName, ALI_PARAMS, ADI_PARAMS
-from .asset_pipeline import ALI_FRAMES, ADI_FRAMES, TOTAL_FRAMES
+from .asset_pipeline import ALI_FRAMES, ADI_FRAMES, IDLE_DIR, TOTAL_FRAMES
 from .character_window import CHARACTER_SIZES, VIDEO_ASPECT
 from .taskbar_geometry import get_taskbar_geometry
-
-# Tick interval in milliseconds (~24fps)
-TICK_MS = 41
 
 
 class SpriteAnimator:
     """
     Drives sprite animation for both characters.
 
-    Owns:
-    - GLib timeout tick callback
-    - Walk state machines for Ali and Adi
-    - Loaded GdkPixbuf frame lists (scaled to display size)
+    Uses Gtk.Widget.add_tick_callback() for display-sync animation —
+    fires before each composited frame, eliminating timer drift and tearing.
 
     On each tick:
-    1. Computes dt (elapsed seconds since last tick)
+    1. Computes dt from Gdk.FrameClock.get_frame_time() (microsecond precision)
     2. Updates both WalkState machines
     3. Enforces minimum separation between characters
     4. Pushes current frame + flip flag to each CharacterWindow
-    5. Repositions windows based on new position_progress
+       - Walking  → walk frame at state.frame_index
+       - Pausing  → idle hang frame (ali-hang.png)
+    5. Repositions windows only when position actually changed
     """
 
     def __init__(self, ali_window, adi_window, config):
@@ -71,39 +68,48 @@ class SpriteAnimator:
         )
 
         # Compute display size for frame loading
-        size_px   = CHARACTER_SIZES.get(config.character_size, 200)
+        size_px         = CHARACTER_SIZES.get(config.character_size, 200)
         self._display_h = size_px
         self._display_w = int(size_px * VIDEO_ASPECT)
 
-        # Load frames scaled to display size (avoids holding 1080×1920 in memory)
+        # Load walk frames and idle frame scaled to display size
         print(f"[sprite_animator] Loading frames at {self._display_w}×{self._display_h}px ...")
-        self._ali_frames = self._load_frames(ALI_FRAMES, "ali")
-        self._adi_frames = self._load_frames(ADI_FRAMES, "adi")
+        self._ali_frames  = self._load_frames(ALI_FRAMES, "ali")
+        self._adi_frames  = self._load_frames(ADI_FRAMES, "adi")
+        self._idle_pixbuf = self._load_idle()
 
-        # Tick state
-        self._tick_id = None
-        self._last_tick_time = None
+        # Tick callback state (add_tick_callback, display-sync)
+        self._tick_id         = None    # callback id returned by add_tick_callback
+        self._last_frame_time = None    # Gdk.FrameClock time in µs
 
-        # Cache taskbar geometry (refreshed on start)
-        self._geo = None
+        # Cached taskbar geometry and last-known positions (avoids redundant move())
+        self._geo          = None
+        self._ali_last_pos = None
+        self._adi_last_pos = None
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
     def start(self) -> None:
-        """Begin the GLib animation tick callback."""
+        """
+        Begin the display-sync tick callback via add_tick_callback.
+
+        Attaches to ali_window's DrawingArea so the callback fires in lock-step
+        with the display refresh rate — no timer drift, no tearing.
+        """
         if self._tick_id is not None:
-            return  # already running
+            return
         self._geo = get_taskbar_geometry()
-        self._last_tick_time = time.monotonic()
-        self._tick_id = GLib.timeout_add(TICK_MS, self._on_tick)
-        print("[sprite_animator] Animation started.")
+        self._last_frame_time = None   # reset; set on first tick
+        # attach to the drawing area widget (must be shown before calling this)
+        self._tick_id = self._ali_win._drawing_area.add_tick_callback(self._on_tick)
+        print("[sprite_animator] Animation started (display-sync).")
 
     def stop(self) -> None:
-        """Remove the GLib tick callback."""
+        """Remove the tick callback."""
         if self._tick_id is not None:
-            GLib.source_remove(self._tick_id)
+            self._ali_win._drawing_area.remove_tick_callback(self._tick_id)
             self._tick_id = None
             print("[sprite_animator] Animation stopped.")
 
@@ -114,19 +120,13 @@ class SpriteAnimator:
     def _load_frames(self, frames_dir: Path, char: str) -> list:
         """
         Load all walk frames for one character at display size.
-
-        Returns list of GdkPixbuf.Pixbuf (len=TOTAL_FRAMES) on success,
-        or empty list [] if frames are not extracted yet.
-
-        Frames are loaded at self._display_w × self._display_h to keep
-        memory usage proportional to the configured character size.
+        Returns list of GdkPixbuf.Pixbuf or [] if not extracted.
         """
         pngs = sorted(frames_dir.glob(f"{char}_frame_*.png"))
         if len(pngs) < TOTAL_FRAMES:
             print(
-                f"[sprite_animator] {char}: found {len(pngs)}/{TOTAL_FRAMES} frames "
-                f"— using placeholder rectangle. "
-                f"Run: python -m lil_agents.asset_pipeline to extract."
+                f"[sprite_animator] {char}: {len(pngs)}/{TOTAL_FRAMES} frames found"
+                f" — placeholder mode. Run: python -m lil_agents.asset_pipeline"
             )
             return []
 
@@ -145,24 +145,56 @@ class SpriteAnimator:
                 return []
 
         print(f"[sprite_animator] Loaded {len(frames)} frames for {char.title()} "
-              f"({self._display_w}×{self._display_h}px each).")
+              f"({self._display_w}×{self._display_h}px).")
         return frames
 
-    # ------------------------------------------------------------------
-    # Tick callback
-    # ------------------------------------------------------------------
-
-    def _on_tick(self) -> bool:
+    def _load_idle(self):
         """
-        Called every TICK_MS milliseconds by GLib.
-
-        Returns True to keep firing, False to stop.
+        Load the idle hang frame (ali-hang.png), scaled to display size.
+        The idle image is portrait 880×1252 RGBA — scale to display dimensions.
+        Returns GdkPixbuf.Pixbuf or None.
         """
-        now = time.monotonic()
-        dt = now - self._last_tick_time
-        self._last_tick_time = now
+        idle_path = IDLE_DIR / "ali-hang.png"
+        if not idle_path.exists():
+            print("[sprite_animator] Idle frame not found — pausing will reuse last walk frame.")
+            return None
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                str(idle_path),
+                width=self._display_w,
+                height=self._display_h,
+                preserve_aspect_ratio=False,
+            )
+            print(f"[sprite_animator] Loaded idle frame ({self._display_w}×{self._display_h}px).")
+            return pb
+        except Exception as e:
+            print(f"[sprite_animator] Failed to load idle frame: {e}")
+            return None
 
-        # Clamp dt to prevent large jumps (e.g. after machine sleep)
+    # ------------------------------------------------------------------
+    # Tick callback (display-sync via add_tick_callback)
+    # ------------------------------------------------------------------
+
+    def _on_tick(self, widget, frame_clock) -> bool:
+        """
+        Called by GTK before each display frame.
+
+        Uses frame_clock.get_frame_time() (microseconds, monotonic) for
+        precise dt — immune to system load spikes that affect GLib timers.
+
+        Returns GLib.SOURCE_CONTINUE to keep firing.
+        """
+        frame_time_us = frame_clock.get_frame_time()   # microseconds
+
+        if self._last_frame_time is None:
+            # First tick — no dt yet, just record time and skip logic
+            self._last_frame_time = frame_time_us
+            return GLib.SOURCE_CONTINUE
+
+        dt = (frame_time_us - self._last_frame_time) / 1_000_000.0   # → seconds
+        self._last_frame_time = frame_time_us
+
+        # Clamp: ignore huge dt after sleep/suspend
         dt = min(dt, 0.1)
 
         # Update walk state machines
@@ -173,23 +205,44 @@ class SpriteAnimator:
         self._ali_state.nudge_apart(self._adi_state, min_separation=0.12)
 
         # Render both characters
-        self._update_window(self._ali_win, self._ali_state, self._ali_frames)
-        self._update_window(self._adi_win, self._adi_state, self._adi_frames)
+        self._update_window(self._ali_win, self._ali_state, self._ali_frames, "ali")
+        self._update_window(self._adi_win, self._adi_state, self._adi_frames, "adi")
 
-        return True   # keep ticking
+        return GLib.SOURCE_CONTINUE
 
-    def _update_window(self, win, state: WalkState, frames: list) -> None:
-        """Push the current frame and position to a CharacterWindow."""
-        # Select frame pixbuf (None triggers placeholder rectangle in _draw_character)
-        pixbuf = frames[state.frame_index % len(frames)] if frames else None
+    def _update_window(self, win, state: WalkState, frames: list, char: str) -> None:
+        """
+        Push the current frame and position to a CharacterWindow.
 
-        # Direction: flip when walking left
+        Frame selection:
+        - Walking  → walk frame at state.frame_index
+        - Pausing  → idle hang frame (if loaded), else last walk frame
+        """
+        if state.is_walking:
+            pixbuf = frames[state.frame_index % len(frames)] if frames else None
+        else:
+            # Pausing: show idle hang frame so character looks alive, not frozen
+            if self._idle_pixbuf is not None:
+                pixbuf = self._idle_pixbuf
+            else:
+                pixbuf = frames[state.frame_index % len(frames)] if frames else None
+
+        # Direction: mirror horizontally when walking (or last-walked) left
         flip_x = not state.walking_right
 
-        # Push frame to window (triggers queue_draw)
+        # During pause, face toward the center of the screen
+        if not state.is_walking:
+            flip_x = state.position_progress > 0.5   # True = facing left = toward center
+
         win.set_frame(pixbuf, flip_x)
 
-        # Update window position
-        win.position_progress = state.position_progress
-        if self._geo:
+        # Reposition window only when position changed (avoids redundant WM calls)
+        new_pos = round(state.position_progress, 4)
+        last_pos = self._ali_last_pos if char == "ali" else self._adi_last_pos
+        if new_pos != last_pos and self._geo:
+            win.position_progress = state.position_progress
             win.position_above_taskbar(self._geo)
+            if char == "ali":
+                self._ali_last_pos = new_pos
+            else:
+                self._adi_last_pos = new_pos

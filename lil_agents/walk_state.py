@@ -76,10 +76,14 @@ ADI_PARAMS = WalkParams(
     walk_amount_max=0.60,
 )
 
-PAUSE_MIN = 5.0    # seconds between walks (minimum)
-PAUSE_MAX = 12.0   # seconds between walks (maximum)
+PAUSE_MIN = 1.5    # seconds between walks (minimum) — shorter = more lively
+PAUSE_MAX = 5.0    # seconds between walks (maximum)
 WALK_FPS  = 24     # source video framerate
 TOTAL_FRAMES = 241 # total frames in walk animation
+
+# Probability that a character continues in the same direction after a walk.
+# Gives a natural "strolling" feel instead of always reversing direction.
+MOMENTUM_CHANCE = 0.35
 
 
 # ---------------------------------------------------------------------------
@@ -194,6 +198,8 @@ class WalkState:
             self.walking_right = True
         elif self.position_progress > 0.8:
             self.walking_right = False
+        elif random.random() < MOMENTUM_CHANCE:
+            pass   # keep current direction — natural "strolling" momentum
         else:
             self.walking_right = random.random() > 0.5
 
