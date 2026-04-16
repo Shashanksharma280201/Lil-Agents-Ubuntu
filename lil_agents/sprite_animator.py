@@ -1,7 +1,7 @@
 """
 sprite_animator.py — Animation driver for lil-agents characters.
 
-Drives sprite animation for Bruce and Jazz. Owns the GLib tick callback,
+Drives sprite animation for Ali and Adi. Owns the GLib tick callback,
 loads walk frames as GdkPixbuf objects (scaled to display size), and updates
 both CharacterWindow instances every tick.
 
@@ -12,7 +12,7 @@ usage reasonable:
   - "small"  → 56×100 px              → ~22KB → ~5MB
 
 Usage:
-    animator = SpriteAnimator(bruce_window, jazz_window, config)
+    animator = SpriteAnimator(ali_window, adi_window, config)
     animator.start()   # begins GLib tick callback
     # ... app runs ...
     animator.stop()    # removes tick callback (call before app exit)
@@ -25,8 +25,8 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GLib, GdkPixbuf
 
-from .walk_state import WalkState, CharacterName, BRUCE_PARAMS, JAZZ_PARAMS
-from .asset_pipeline import BRUCE_FRAMES, JAZZ_FRAMES, TOTAL_FRAMES
+from .walk_state import WalkState, CharacterName, ALI_PARAMS, ADI_PARAMS
+from .asset_pipeline import ALI_FRAMES, ADI_FRAMES, TOTAL_FRAMES
 from .character_window import CHARACTER_SIZES, VIDEO_ASPECT
 from .taskbar_geometry import get_taskbar_geometry
 
@@ -40,7 +40,7 @@ class SpriteAnimator:
 
     Owns:
     - GLib timeout tick callback
-    - Walk state machines for Bruce and Jazz
+    - Walk state machines for Ali and Adi
     - Loaded GdkPixbuf frame lists (scaled to display size)
 
     On each tick:
@@ -51,23 +51,23 @@ class SpriteAnimator:
     5. Repositions windows based on new position_progress
     """
 
-    def __init__(self, bruce_window, jazz_window, config):
+    def __init__(self, ali_window, adi_window, config):
         """
         Args:
-            bruce_window: CharacterWindow instance for Bruce
-            jazz_window:  CharacterWindow instance for Jazz
-            config:       AppConfig (reads character_size)
+            ali_window: CharacterWindow instance for Ali
+            adi_window: CharacterWindow instance for Adi
+            config:     AppConfig (reads character_size)
         """
-        self._bruce_win = bruce_window
-        self._jazz_win  = jazz_window
-        self._config    = config
+        self._ali_win = ali_window
+        self._adi_win = adi_window
+        self._config  = config
 
         # Walk state machines
-        self._bruce_state = WalkState(
-            CharacterName.BRUCE, BRUCE_PARAMS, position_progress=0.3
+        self._ali_state = WalkState(
+            CharacterName.ALI, ALI_PARAMS, position_progress=0.3
         )
-        self._jazz_state = WalkState(
-            CharacterName.JAZZ, JAZZ_PARAMS, position_progress=0.7
+        self._adi_state = WalkState(
+            CharacterName.ADI, ADI_PARAMS, position_progress=0.7
         )
 
         # Compute display size for frame loading
@@ -77,12 +77,12 @@ class SpriteAnimator:
 
         # Load frames scaled to display size (avoids holding 1080×1920 in memory)
         print(f"[sprite_animator] Loading frames at {self._display_w}×{self._display_h}px ...")
-        self._bruce_frames = self._load_frames(BRUCE_FRAMES, "bruce")
-        self._jazz_frames  = self._load_frames(JAZZ_FRAMES,  "jazz")
+        self._ali_frames = self._load_frames(ALI_FRAMES, "ali")
+        self._adi_frames = self._load_frames(ADI_FRAMES, "adi")
 
         # Tick state
-        self._tick_id: int | None = None
-        self._last_tick_time: float | None = None
+        self._tick_id = None
+        self._last_tick_time = None
 
         # Cache taskbar geometry (refreshed on start)
         self._geo = None
@@ -166,15 +166,15 @@ class SpriteAnimator:
         dt = min(dt, 0.1)
 
         # Update walk state machines
-        self._bruce_state.update(dt)
-        self._jazz_state.update(dt)
+        self._ali_state.update(dt)
+        self._adi_state.update(dt)
 
         # Enforce minimum separation between characters
-        self._bruce_state.nudge_apart(self._jazz_state, min_separation=0.12)
+        self._ali_state.nudge_apart(self._adi_state, min_separation=0.12)
 
         # Render both characters
-        self._update_window(self._bruce_win, self._bruce_state, self._bruce_frames)
-        self._update_window(self._jazz_win,  self._jazz_state,  self._jazz_frames)
+        self._update_window(self._ali_win, self._ali_state, self._ali_frames)
+        self._update_window(self._adi_win, self._adi_state, self._adi_frames)
 
         return True   # keep ticking
 

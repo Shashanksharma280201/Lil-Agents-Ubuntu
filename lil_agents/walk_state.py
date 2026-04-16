@@ -2,25 +2,25 @@
 walk_state.py — Walk animation state machine for lil-agents characters.
 
 Pure Python, no GTK imports. Computes walk position and frame index
-for Bruce and Jazz based on elapsed time. Uses piecewise cosine easing
+for Ali and Adi based on elapsed time. Uses piecewise cosine easing
 matching the macOS Swift original (WalkerCharacter.swift movementPosition()).
 
 Usage:
-    from lil_agents.walk_state import WalkState, CharacterName, BRUCE_PARAMS, JAZZ_PARAMS
+    from lil_agents.walk_state import WalkState, CharacterName, ALI_PARAMS, ADI_PARAMS
 
-    bruce = WalkState(CharacterName.BRUCE, BRUCE_PARAMS, position_progress=0.3)
-    jazz  = WalkState(CharacterName.JAZZ,  JAZZ_PARAMS,  position_progress=0.7)
+    ali = WalkState(CharacterName.ALI, ALI_PARAMS, position_progress=0.3)
+    adi = WalkState(CharacterName.ADI, ADI_PARAMS, position_progress=0.7)
 
     # In animation tick (dt = seconds since last tick):
-    bruce.update(dt)
-    jazz.update(dt)
-    bruce.nudge_apart(jazz, min_separation=0.12)
+    ali.update(dt)
+    adi.update(dt)
+    ali.nudge_apart(adi, min_separation=0.12)
 
     # Read state:
-    bruce.position_progress   # 0.0–1.0 across screen width
-    bruce.frame_index          # which walk frame to display (0-indexed)
-    bruce.walking_right        # True = moving right
-    bruce.is_walking           # True during walk, False while pausing
+    ali.position_progress   # 0.0–1.0 across screen width
+    ali.frame_index         # which walk frame to display (0-indexed)
+    ali.walking_right       # True = moving right
+    ali.is_walking          # True during walk, False while pausing
 """
 
 import math
@@ -34,8 +34,8 @@ from typing import NamedTuple
 # ---------------------------------------------------------------------------
 
 class CharacterName(Enum):
-    BRUCE = "bruce"
-    JAZZ = "jazz"
+    ALI = "ali"
+    ADI = "adi"
 
 
 class WalkPhase(Enum):
@@ -55,9 +55,10 @@ class WalkParams(NamedTuple):
 
 # ---------------------------------------------------------------------------
 # Per-character constants (exact values from Swift source)
+# Ali maps to original Bruce timing; Adi maps to original Jazz timing
 # ---------------------------------------------------------------------------
 
-BRUCE_PARAMS = WalkParams(
+ALI_PARAMS = WalkParams(
     accel_start=3.0,
     full_speed_start=3.75,
     decel_start=8.0,
@@ -66,7 +67,7 @@ BRUCE_PARAMS = WalkParams(
     walk_amount_max=0.65,
 )
 
-JAZZ_PARAMS = WalkParams(
+ADI_PARAMS = WalkParams(
     accel_start=3.9,
     full_speed_start=4.5,
     decel_start=8.0,
@@ -118,7 +119,6 @@ def movement_position(t: float, params: WalkParams, walk_amount: float) -> float
     elif t <= p.full_speed_start:
         frac = (t - p.accel_start) / d_in       # 0→1 during accel
         # Cosine ease-in: ∫₀ᶠ sin(π·x) dx normalized
-        # Equivalent: displacement = v * d_in * 0.5 * (1 - cos(π*frac))
         return v * d_in * 0.5 * (1.0 - math.cos(math.pi * frac))
 
     elif t <= p.decel_start:
@@ -129,7 +129,6 @@ def movement_position(t: float, params: WalkParams, walk_amount: float) -> float
         pos_at_decel = v * d_in * 0.5 + v * d_lin  # position at start of decel
         frac = (t - p.decel_start) / d_out          # 0→1 during decel
         # Cosine ease-out: complement of ease-in (speed 1→0)
-        # ∫₀ᶠ sin(π·(1-x)) dx normalized = 0.5*(1 - cos(π*(1-frac)))
         return pos_at_decel + v * d_out * 0.5 * (1.0 - math.cos(math.pi * (1.0 - frac)))
 
     else:
@@ -168,7 +167,7 @@ class WalkState:
     _frame_time: float = field(default=0.0, init=False)       # accumulated for frame advance
 
     def __post_init__(self):
-        # Start with a short random pause so Bruce and Jazz don't start in sync
+        # Start with a short random pause so Ali and Adi don't start in sync
         self._pause_duration = random.uniform(PAUSE_MIN * 0.1, PAUSE_MIN * 0.5)
         self._phase = WalkPhase.PAUSING
         self._phase_elapsed = 0.0
@@ -249,12 +248,10 @@ class WalkState:
         """
         gap = self.position_progress - other.position_progress
         if abs(gap) < min_separation:
-            # Target: self is to the right of other (or equal → push right)
             if gap >= 0:
                 center = (self.position_progress + other.position_progress) / 2.0
                 self.position_progress  = min(0.95, center + min_separation / 2.0)
                 other.position_progress = max(0.05, center - min_separation / 2.0)
-                # If clamping prevented full separation, push the unclamped side further
                 actual_gap = self.position_progress - other.position_progress
                 if actual_gap < min_separation:
                     if self.position_progress >= 0.95:
@@ -265,7 +262,6 @@ class WalkState:
                 center = (self.position_progress + other.position_progress) / 2.0
                 other.position_progress = min(0.95, center + min_separation / 2.0)
                 self.position_progress  = max(0.05, center - min_separation / 2.0)
-                # If clamping prevented full separation, push the unclamped side further
                 actual_gap = other.position_progress - self.position_progress
                 if actual_gap < min_separation:
                     if other.position_progress >= 0.95:

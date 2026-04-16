@@ -1,8 +1,8 @@
 """
 app.py — Gtk.Application entry point for lil-agents.
 
-Port of LilAgentsApp.swift. Creates two CharacterWindows (Bruce and Jazz),
-positions them above the GNOME taskbar, and runs the GTK main loop.
+Creates two CharacterWindows (Ali and Adi), positions them above the GNOME
+taskbar, and runs the GTK main loop.
 
 Phase 1 delivers: transparent colored rectangles above the taskbar.
 Phase 2: sprite animation via SpriteAnimator (walk state + GLib tick callback).
@@ -19,11 +19,9 @@ from lil_agents.config import load as load_config
 from lil_agents.sprite_animator import SpriteAnimator
 from lil_agents.asset_pipeline import ensure_assets
 
-# Character color values from LilAgentsController.swift:
-#   char1.characterColor = NSColor(red: 0.4, green: 0.72, blue: 0.55, alpha: 1.0)  # Bruce green
-#   char2.characterColor = NSColor(red: 1.0, green: 0.40, blue: 0.0,  alpha: 1.0)  # Jazz orange
-BRUCE_COLOR = (0.4, 0.72, 0.55, 0.9)
-JAZZ_COLOR  = (1.0, 0.40, 0.0,  0.9)
+# Character colors (green for Ali, orange for Adi)
+ALI_COLOR = (0.4, 0.72, 0.55, 0.9)   # green
+ADI_COLOR = (1.0, 0.40, 0.0,  0.9)   # orange
 
 
 class LilAgentsApp(Gtk.Application):
@@ -31,7 +29,7 @@ class LilAgentsApp(Gtk.Application):
     Top-level application. Manages the two character windows and app lifecycle.
 
     Responsibilities:
-    - Create CharacterWindow instances for Bruce and Jazz
+    - Create CharacterWindow instances for Ali and Adi
     - Position them above the taskbar using taskbar_geometry
     - Handle graceful shutdown (close windows, stop GTK loop)
     - Print degraded-mode warning if compositing is unavailable (WIN-05)
@@ -42,8 +40,8 @@ class LilAgentsApp(Gtk.Application):
             application_id="com.lil-agents.app",
             flags=Gio.ApplicationFlags.FLAGS_NONE,
         )
-        self.bruce_window = None
-        self.jazz_window = None
+        self.ali_window = None
+        self.adi_window = None
         self._config = load_config()
         self._animator = None
         self.connect("shutdown", self._on_shutdown)
@@ -63,35 +61,35 @@ class LilAgentsApp(Gtk.Application):
 
         size = self._config.character_size
 
-        # Bruce: initial position left-of-center (position_progress=0.3)
-        # Jazz:  initial position right-of-center (position_progress=0.7)
+        # Ali: initial position left-of-center (position_progress=0.3)
+        # Adi: initial position right-of-center (position_progress=0.7)
         # Y offsets from LilAgentsController.swift: char1.yOffset=-3, char2.yOffset=-7
-        self.bruce_window = CharacterWindow(
-            name="Bruce",
-            color_rgba=BRUCE_COLOR,
+        self.ali_window = CharacterWindow(
+            name="Ali",
+            color_rgba=ALI_COLOR,
             position_progress=0.3,
             y_offset=-3,
             size=size,
         )
-        self.jazz_window = CharacterWindow(
-            name="Jazz",
-            color_rgba=JAZZ_COLOR,
+        self.adi_window = CharacterWindow(
+            name="Adi",
+            color_rgba=ADI_COLOR,
             position_progress=0.7,
             y_offset=-7,
             size=size,
         )
 
         # Show and position both windows
-        self.bruce_window.show_and_position()
-        self.jazz_window.show_and_position()
+        self.ali_window.show_and_position()
+        self.adi_window.show_and_position()
 
         # Register windows with the application so GTK knows about them
-        self.add_window(self.bruce_window)
-        self.add_window(self.jazz_window)
+        self.add_window(self.ali_window)
+        self.add_window(self.adi_window)
 
         # Prevent accidental close
-        self.bruce_window.connect("delete-event", self._on_window_delete)
-        self.jazz_window.connect("delete-event",  self._on_window_delete)
+        self.ali_window.connect("delete-event", self._on_window_delete)
+        self.adi_window.connect("delete-event",  self._on_window_delete)
 
         # Phase 2: Check for sprite assets (non-blocking — only prints status)
         asset_status = ensure_assets()
@@ -104,15 +102,15 @@ class LilAgentsApp(Gtk.Application):
 
         # Phase 2: Start sprite animation
         self._animator = SpriteAnimator(
-            bruce_window=self.bruce_window,
-            jazz_window=self.jazz_window,
+            ali_window=self.ali_window,
+            adi_window=self.adi_window,
             config=self._config,
         )
         self._animator.start()
 
         geo = get_taskbar_geometry()
         print(
-            f"lil-agents: Bruce and Jazz are live above the taskbar "
+            f"lil-agents: Ali and Adi are live above the taskbar "
             f"(y={geo.taskbar_top_y}, height={geo.taskbar_height}px). "
             f"Ctrl+C to quit."
         )
@@ -130,8 +128,8 @@ class LilAgentsApp(Gtk.Application):
         """Clean shutdown: stop animator, hide windows, quit GTK loop."""
         if self._animator is not None:
             self._animator.stop()
-        if self.bruce_window:
-            self.bruce_window.hide()
-        if self.jazz_window:
-            self.jazz_window.hide()
+        if self.ali_window:
+            self.ali_window.hide()
+        if self.adi_window:
+            self.adi_window.hide()
         self.quit()
